@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ENAMEL RIDES – Book Taxis, Bodas, Pickups</title>
+  <meta name="description" content="Enamel Rides – Convenient booking for taxis, motorbikes (boda boda), and more. Drivers register with vehicle details. Customers sign up and book nearby rides.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <!-- Leaflet Map -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <style>
+    :root{--green-900:#064e3b;--green-700:#047857;--green-600:#059669;--green-500:#10b981;--green-100:#dcfce7;--ink:#0f172a;--muted:#475569;--bg:#f6fff9;--card:#ffffff}
+    *{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--ink)}a{color:var(--green-700);text-decoration:none}.container{max-width:1200px;margin:0 auto;padding:0 16px}
+    header{position:sticky;top:0;z-index:40;background:linear-gradient(180deg,#fff,rgba(255,255,255,.96));backdrop-filter:saturate(140%) blur(6px);border-bottom:1px solid #e2e8f0}
+    .nav{display:flex;align-items:center;justify-content:space-between;padding:10px 0}
+    .brand{display:flex;gap:10px;align-items:center}
+    .logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,#054e1d,#0bef38);display:grid;place-items:center;color:#fff;font-weight:800}
+    .brand h1{font-size:18px;margin:0;color:#075316}
+    .nav-links{display:flex;gap:12px;align-items:center}
+    .left-links{display:flex;gap:8px;align-items:center}
+    .btn{border:0;border-radius:12px;padding:8px 12px;font-weight:600;cursor:pointer;transition:.2s ease;display:inline-flex;align-items:center;gap:8px}
+    .btn.primary{background:var(--green-700);color:#fff}
+    .btn.ghost{background:transparent;color:var(--green-700)}
+    .pill{display:inline-flex;gap:6px;align-items:center;padding:6px 10px;border-radius:999px;background:#eef2ff;color:#3730a3;font-size:12px;font-weight:700}
+
+    /* layout */
+    .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:18px}
+    .card{background:var(--card);border:1px solid #e5e7eb;border-radius:12px}
+    .card .head{padding:12px;border-bottom:1px solid #eef2f7;display:flex;align-items:center;justify-content:space-between}
+    .card .body{padding:12px}
+    .field{display:flex;flex-direction:column;margin-bottom:10px}
+    .field input,.field select{padding:10px;border:1px solid #e5e7eb;border-radius:10px}
+    .help{font-size:12px;color:#64748b}
+    #map{width:100%;height:300px;border-radius:12px}
+    .driver-item{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px dashed #e5e7eb}
+
+    .modal{position:fixed;inset:0;background:rgba(15,23,42,.48);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
+    .modal.show{display:flex}
+    .modal-card{background:#fff;border-radius:12px;max-width:640px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.25);border:1px solid #e5e7eb}
+    .modal-card .body{padding:16px}
+
+    @media (max-width:960px){.hero{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <div style="display:flex;gap:10px;align-items:center">
+        <div class="logo">E%N</div>
+        <h1>Enamel Rides</h1>
+        <nav class="left-links" id="leftLinks">
+          <!-- sign up/login will render here -->
+        </nav>
+      </div>
+      <nav class="nav-links" id="navActions">
+        <!-- right side nav (dashboard/avatar) -->
+      </nav>
+    </div>
+  </header>
+
+  <main class="container" id="appRoot">
+    <!-- kept the same home layout; routes handled by hash router -->
+    <section data-route="/">
+      <div style="display:grid;grid-template-columns:1.2fr .8fr;gap:20px;padding:20px 0">
+        <div>
+          <h2>Book taxis, boda bodas, pickups & more — <span style="color:var(--green-600)">right from where you are</span>.</h2>
+          <p class="help">Enamel Rides connects customers to nearby, verified drivers across Kenya.</p>
+          <div style="display:flex;gap:10px;margin-top:8px"><a href="#/book" class="btn primary">Book a Ride</a><a href="#/directory" class="btn ghost">Driver Directory</a></div>
+          <div style="margin-top:12px" class="card"><div class="head"><strong>Quick Booking</strong></div><div class="body">
+            <form id="quickBooking"><div class="field"><label>Transport</label><select id="bookingVehicle"><option value="">Choose...</option><option>Taxi</option><option>Boda Boda</option><option>Pickup</option></select></div><div class="field"><label>Destination</label><input id="destinationText"/></div><div style="display:flex;gap:8px"><button class="btn primary" type="submit">Find Drivers</button></div></form>
+          </div></div>
+        </div>
+      <div class="card" style="padding:12px">
+  <div class="head"><strong>Media Gallery</strong></div>
+  <div class="body">
+    <div style="background:#eaeaea;border-radius:8px;overflow:hidden;position:relative;height:220px;display:flex;align-items:center;justify-content:center;">
+      
+      <!-- Slideshow container -->
+      <div id="slideshow" style="width:100%;height:100%;position:relative;">
+        <img src="Media/1.jpg" class="slide" style="width:100%;height:100%;object-fit:cover;position:absolute;top:0;left:0;opacity:1;transition:opacity 1s;">
+        <img src="Media/2.jpg" class="slide" style="width:100%;height:100%;object-fit:cover;position:absolute;top:0;left:0;opacity:0;transition:opacity 1s;">
+        <img src="Media/3.jpg" class="slide" style="width:100%;height:100%;object-fit:cover;position:absolute;top:0;left:0;opacity:0;transition:opacity 1s;">
+        <img src="Media/4.jpg" class="slide" style="width:100%;height:100%;object-fit:cover;position:absolute;top:0;left:0;opacity:0;transition:opacity 1s;">
+        <img src="Media/5.jpg" class="slide" style="width:100%;height:100%;object-fit:cover;position:absolute;top:0;left:0;opacity:0;transition:opacity 1s;">
+        <img src="Media/6.jpg" class="slide" style="width:100%;height:100%;object-fit:cover;position:absolute;top:0;left:0;opacity:0;transition:opacity 1s;">
+        <img src="Media/7.jpg" class="slide" style="width:100%;height:100%;object-fit:cover;position:absolute;top:0;left:0;opacity:0;transition:opacity 1s;">
+        <img src="Media/8.jpg" class="slide" style="width:100%;height:100%;object-fit:cover;position:absolute;top:0;left:0;opacity:0;transition:opacity 1s;">
+        <img src="Media/9.jpg" class="slide" style="width:100%;height:100%;object-fit:cover;position:absolute;top:0;left:0;opacity:0;transition:opacity 1s;">
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let slides = document.querySelectorAll("#slideshow .slide");
+  let current = 0;
+
+  function showSlide(index) {
+    slides.forEach((slide, i) => {
+      slide.style.opacity = (i === index) ? "1" : "0";
+    });
+  }
+
+  function nextSlide() {
+    current = (current + 1) % slides.length;
+    showSlide(current);
+  }
+
+  // Initialize slideshow
+  showSlide(current);
+  setInterval(nextSlide, 3000); // Change image every 3 seconds
+</script>
+
+
+      <div class="grid" style="margin-top:12px">
+        <div class="card" style="grid-column:span 7"><div class="head"><strong>Map</strong></div><div class="body"><div id="map"></div></div></div>
+        <div class="card" style="grid-column:span 5"><div class="head"><strong>Nearby Drivers <span id="nearbyCount"></span></strong></div><div class="body" id="nearbyList"><p class="help">Use GPS and search.</p></div></div>
+      </div>
+    </section>
+
+    <!-- directory, profile, register etc (same structure) -->
+    <section data-route="/directory" hidden>
+      <div class="card" style="margin-top:12px"><div class="head"><strong>Driver Directory</strong></div><div class="body"><div style="display:flex;gap:8px;margin-bottom:8px"><input id="dirQuery" placeholder="search" style="flex:1"/><select id="dirType"><option value="">All</option><option>Taxi</option><option>Boda Boda</option></select><button class="btn" id="dirClear">Clear</button></div><div id="dirList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px"></div></div></div>
+    </section>
+
+    <section data-route="/driver-register" hidden>
+      <div class="card" style="margin-top:12px"><div class="head"><strong>Driver Registration — Payment required</strong></div>
+        <div class="body">
+          <form id="driverFlow">
+            <div id="step1">
+              <div class="field"><label>Full name</label><input id="drvName" required/></div>
+              <div class="field"><label>Phone</label><input id="drvPhone" required/></div>
+              <div class="field"><label>National ID</label><input id="drvId" required/></div>
+              <div class="field"><label>Email</label><input id="drvEmail"/></div>
+              <div class="field"><label>Vehicle type</label><select id="drvVehicleType"><option value="">Choose...</option><option>Taxi</option><option>Boda Boda</option><option>Pickup</option></select></div>
+              <div class="field"><label>Vehicle Reg</label><input id="drvReg" required/></div>
+              <div class="field"><label>Upload Photo (from device)</label><input id="drvPhotoFile" type="file" accept="image/*"/></div>
+              <div style="display:flex;gap:8px"><button class="btn primary" id="toPayment" type="button">Proceed to Payment</button><button class="btn ghost" type="button" id="cancelRegister">Cancel</button></div>
+            </div>
+
+            <div id="step2" style="display:none;margin-top:12px">
+              <div class="help">Onboarding fee: KES 135. You will receive STK push (demo) or enter payment code. Registration is blocked until payment is verified.</div>
+              <div style="display:flex;gap:8px;margin-top:8px"><button class="btn primary" id="startStk">Request STK Push (demo)</button><button class="btn ghost" id="enterCode">I already paid (enter code)</button></div>
+              <div id="stkStatus" class="help" style="margin-top:10px"></div>
+              <div id="enterCodeBox" style="display:none;margin-top:10px"><div class="field"><label>Mpesa Reference Code</label><input id="mpesaCode"/></div><div style="display:flex;gap:8px"><button class="btn primary" id="verifyCode">Verify Code</button></div></div>
+              <div style="margin-top:12px;display:flex;gap:8px"><button class="btn primary" id="finishReg" disabled>Complete Registration</button><button class="btn ghost" id="backToDetails">Back</button></div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <section data-route="/driver" hidden>
+      <div id="profileMount"></div>
+    </section>
+
+  </main>
+
+  <footer style="margin-top:12px;padding:20px;background:#052e24;color:#c7f6d9"><div class="container"><div style="display:flex;justify-content:space-between"><div><strong>EnamelRides Kenya</strong><div class="help">Powered by Enamel Technologies</div></div><div><div>Support: <a href="mailto:support@enamelrides.co.ke">support@enamelrides.co.ke</a></div></div></div><div style="margin-top:8px;font-size:12px">&copy; <span id="year"></span></div></div></footer>
+
+  <script>
+    // Simple store
+    const store = { get(k,f){try{return JSON.parse(localStorage.getItem(k))??f}catch(e){return f}}, set(k,v){localStorage.setItem(k,JSON.stringify(v))}, del(k){localStorage.removeItem(k)} };
+    const $=(s)=>document.querySelector(s);
+    const $$=(s)=>document.querySelectorAll(s);
+    const kmBetween=(a,b)=>{const R=6371;const toRad=d=>d*Math.PI/180;const dLat=toRad(b.lat-a.lat);const dLon=toRad(b.lng-a.lng);const lat1=toRad(a.lat),lat2=toRad(b.lat);const x=Math.sin(dLat/2)**2 + Math.sin(dLon/2)**2 * Math.cos(lat1)*Math.cos(lat2);return 2*R*Math.asin(Math.sqrt(x));}
+
+    // Router
+    const Router={ mount(){window.addEventListener('hashchange',this.render.bind(this)); this.render();}, path(){return location.hash.slice(1)||'/';}, go(p){location.hash=p;}, render(){ const p=this.path(); $$('section[data-route]').forEach(s=>{ s.hidden = s.getAttribute('data-route') !== (p.startsWith('/driver/')? '/driver' : p); }); renderLeftNav(); renderRightNav(); if(p.startsWith('/driver/')){ const id=p.split('/')[2]; Pages.profile(id); return; } switch(p){case '/': Pages.home(); break; case '/directory': Pages.directory(); break; case '/driver-register': Pages.register(); break; default: this.go('/'); } } };
+
+    // UI nav
+    function renderLeftNav(){ const left = $('#leftLinks'); const user=store.get('currentUser',null); left.innerHTML=''; // Sign up + login on top-left
+      const custBtn = document.createElement('a'); custBtn.href='#/login'; custBtn.className='btn ghost'; custBtn.textContent='Customer Sign In'; left.appendChild(custBtn);
+      const drvBtn = document.createElement('a'); drvBtn.href='#/driver-register'; drvBtn.className='btn primary'; drvBtn.textContent='Driver Sign Up'; left.appendChild(drvBtn);
+    }
+    function renderRightNav(){ const right = $('#navActions'); const user=store.get('currentUser',null); right.innerHTML=''; if(user){ const el=document.createElement('span'); el.className='pill'; el.textContent = user.name? user.name.slice(0,12) : user.phone; right.appendChild(el); const out=document.createElement('button'); out.className='btn ghost'; out.id='btnLogout'; out.textContent='Sign out'; out.onclick=()=>{ store.del('currentUser'); Router.go('/'); }; right.appendChild(out);} else { const li=document.createElement('a'); li.href='#/directory'; li.className='btn ghost'; li.textContent='Browse Drivers'; right.appendChild(li);} }
+
+    // Pages & map
+    const Pages = {
+      map:null, userPos:null,
+      home(){ if(!this.map){ this.map=L.map('map').setView([-1.286389,36.817223],12); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(this.map); this.locate(); } this.renderDriversOnMap(); },
+      locate(){ if(!navigator.geolocation) return; navigator.geolocation.getCurrentPosition(pos=>{ this.userPos={lat:pos.coords.latitude,lng:pos.coords.longitude}; this.map.setView([this.userPos.lat,this.userPos.lng],13); L.marker([this.userPos.lat,this.userPos.lng]).addTo(this.map).bindPopup('You are here'); this.refreshNearby(); }); },
+      renderDriversOnMap(){ const drivers = store.get('drivers',[]); drivers.forEach(d=>{ if(d.lat&&d.lng) L.marker([d.lat,d.lng]).addTo(this.map).bindPopup(d.name); }); },
+      refreshNearby(){ const list=$('#nearbyList'); list.innerHTML=''; const drivers=store.get('drivers',[]).filter(d=>d.paid); if(!this.userPos){ list.innerHTML='<p class=\'help\'>Location not set</p>'; return;} drivers.forEach(d=>{ d.distance=kmBetween(this.userPos,{lat:d.lat,lng:d.lng}); const el=document.createElement('div'); el.className='driver-item'; el.innerHTML=`<div><strong>${d.name}</strong><div class=\'help\'>${d.type} • ${d.reg} • ~${d.distance.toFixed(1)} km</div></div><div><a class=\'btn ghost\' href=\'tel:${d.phone}\'>Call</a><a class=\'btn primary\' href=\'#/driver/${d.id}\'>Profile</a></div>`; list.appendChild(el); }); $('#nearbyCount').textContent = `${drivers.length} nearby`; },
+
+      directory(){ const q=$('#dirQuery'), t=$('#dirType'), mount=$('#dirList'); function render(){ const drivers=store.get('drivers',[]).filter(d=>d.paid); const term=(q.value||'').toLowerCase(); const type=t.value; const list=drivers.filter(d=>(!type||d.type===type) && `${d.name} ${d.reg}`.toLowerCase().includes(term)); mount.innerHTML=''; list.forEach(d=>{ const card=document.createElement('div'); card.className='card'; card.innerHTML=`<div class="head"><strong>${d.name}</strong><span class="help">${d.type}</span></div><div class="body"><div style="display:flex;gap:8px"><div style="width:64px;height:64px;border-radius:8px;background:#e5e7eb;overflow:hidden">${ d.photo? `<img src="${d.photo}" style="width:100%;height:100%;object-fit:cover">` : '' }</div><div><div class="help">Reg: ${d.reg}</div><div style="margin-top:8px"><a class="btn primary" href="#/driver/${d.id}">Open</a></div></div></div></div>`; mount.appendChild(card); }); }
+        q.oninput=render; t.onchange=render; $('#dirClear').onclick=()=>{q.value='';t.value='';render();}; render(); },
+
+      register(){ // driver flow wiring
+        $('#drvPhotoFile').onchange = async (ev)=>{ const f=ev.target.files[0]; if(!f) return; const data = await toBase64(f); $('#drvPhotoFile').dataset.b64 = data; }
+        $('#toPayment').onclick = ()=>{ // basic validation
+          const name=$('#drvName').value.trim(); const phone=$('#drvPhone').value.trim(); const id=$('#drvId').value.trim(); const type=$('#drvVehicleType').value; const reg=$('#drvReg').value.trim(); if(!name||!phone||!id||!type||!reg) return alert('Complete required fields'); $('#step1').style.display='none'; $('#step2').style.display='block'; }
+        $('#backToDetails').onclick = ()=>{ $('#step1').style.display='block'; $('#step2').style.display='none'; }
+        // STK Push (demo) -> simulate
+        $('#startStk').onclick = ()=>{ $('#stkStatus').textContent='Sending STK Push (demo)...'; setTimeout(()=>{ // simulate success or pending
+            $('#stkStatus').textContent='STK Push sent. Please approve on your phone. (Demo auto-success in 4s)'; setTimeout(()=>{ $('#stkStatus').textContent='Payment received (demo). Verification code: DEMO123'; $('#mpesaCode').value='DEMO123'; $('#finishReg').disabled=false; },4000);
+        },1200); }
+        $('#enterCode').onclick = ()=>{ $('#enterCodeBox').style.display='block'; }
+        $('#verifyCode').onclick = ()=>{ const code=$('#mpesaCode').value.trim(); if(!code) return alert('Enter code'); // demo verify: accept DEMO123 or any 6+ chars
+          if(code.length>=6){ $('#stkStatus').textContent='Payment verified.'; $('#finishReg').disabled=false; } else { alert('Invalid code'); } }
+        $('#finishReg').onclick = ()=>{ // finalize registration only after verification
+          if($('#finishReg').disabled) return alert('Payment not verified'); const name=$('#drvName').value.trim(); const phone=$('#drvPhone').value.trim(); const idNo=$('#drvId').value.trim(); const email=$('#drvEmail').value.trim(); const type=$('#drvVehicleType').value; const reg=$('#drvReg').value.trim(); const photo = $('#drvPhotoFile').dataset.b64||''; const drivers=store.get('drivers',[]); const id='D'+Date.now(); const d={name,phone,id,email,type,reg,paid:true,lat:-1.286+Math.random()*0.02,lng:36.817+Math.random()*0.02,photo,rating:4.6}; drivers.push(d); store.set('drivers',drivers); store.set('currentUser',{role:'driver',id,name,phone,email}); alert('Registration and payment confirmed.'); Router.go('/driver/'+id); }
+        $('#cancelRegister').onclick = ()=>{ Router.go('/'); }
+
+        // NOTE: Below is commented guidance for live Daraja integration. To enable real STK push you need a server endpoint that holds your Daraja credentials and triggers the STK push. Example flow (client):
+        /*
+        // Client (example):
+        async function requestStk(phone){
+          const res = await fetch('/api/mpesa/stkpush',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone,amount:135,paybill:'247247',acc:'900516'})});
+          const json=await res.json(); // then poll /api/mpesa/status?checkoutRequestID=
+        }
+        */
+      }
+
+      ,
+
+      profile(id){ const drivers=store.get('drivers',[]); const d=drivers.find(x=>x.id===id); const mount=$('#profileMount'); if(!d){ mount.innerHTML='<div class="card"><div class="body">Driver not found</div></div>'; return; } mount.innerHTML=`<div class="card" style="margin-top:12px"><div class="head"><strong>${d.name}</strong><span class="help">${d.type} • ${d.reg}</span></div><div class="body" style="display:flex;gap:12px"><div style="width:160px">${d.photo?`<img src="${d.photo}" style="width:160px;height:160px;object-fit:cover;border-radius:8px">`:`<div style=\"width:160px;height:160px;background:#e5e7eb;border-radius:8px;display:grid;place-items:center\">${d.name.slice(0,1)}</div>`}</div><div style="flex:1"><div class="help">Phone: <a href=\"tel:${d.phone}\">${d.phone}</a></div><div style="margin-top:8px"><a class="btn primary" id="selectForBooking">Select for booking</a></div></div></div></div>`; $('#selectForBooking').onclick=()=>{ const ride={id:'R'+Date.now(),driverId:d.id,driverPhone:d.phone,status:'pending'}; store.set('activeRide',ride); alert('Driver selected. Proceed to Price Agreement.'); Router.go('/'); }; }
+    };
+
+    function toBase64(file){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=reject; r.readAsDataURL(file); }); }
+
+    // Seed
+    (function seed(){ if(!store.get('drivers')){ const demo=[{name:'John Kariuki',phone:'+254700111222',id:'D1',email:'john@demo.ke',type:'Taxi',reg:'KDD 345F',paid:true,lat:-1.283,lng:36.816,photo:''}]; store.set('drivers',demo);} })();
+
+    // Quick booking wiring
+    document.addEventListener('DOMContentLoaded',()=>{ document.getElementById('year').textContent=new Date().getFullYear(); Router.mount(); // attach handlers
+      $('#quickBooking').onsubmit=(e)=>{ e.preventDefault(); const v=$('#bookingVehicle').value; if(!v) return alert('Choose vehicle'); Router.go('/directory'); };
+    });
+  </script>
+</body>
+</html>
+
+
